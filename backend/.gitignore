@@ -7,3 +7,4 @@ backend/uploads/*
 !backend/uploads/.gitkeep
 frontend/dist/
 data/
+.mongo-data/

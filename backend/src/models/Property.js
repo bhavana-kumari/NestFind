@@ -1,5 +1,12 @@
 import mongoose from "mongoose";
-import { AMENITY_KEYS, emptyAmenities } from "../config/constants.js";
+import {
+  AMENITY_KEYS,
+  ENTRANCE_OPTIONS,
+  KITCHEN_OPTIONS,
+  PROPERTY_TYPES,
+  WASHROOM_OPTIONS,
+  emptyAmenities,
+} from "../config/constants.js";
 
 const amenityShape = Object.fromEntries(AMENITY_KEYS.map((key) => [key, { type: Boolean, default: false }]));
 
@@ -18,9 +25,12 @@ const propertySchema = new mongoose.Schema(
     description: { type: String, required: true, trim: true, minlength: 20, maxlength: 4000 },
     propertyType: {
       type: String,
-      enum: ["independent_house", "apartment", "complete_floor"],
+      enum: PROPERTY_TYPES,
       required: true,
     },
+    kitchen: { type: String, enum: KITCHEN_OPTIONS },
+    washroom: { type: String, enum: WASHROOM_OPTIONS },
+    entrance: { type: String, enum: ENTRANCE_OPTIONS },
     furnishing: { type: String, enum: ["furnished", "unfurnished"], required: true },
     rent: { type: Number, required: true, min: 1, max: 10000000 },
     city: { type: String, required: true, trim: true, maxlength: 80 },
@@ -48,12 +58,6 @@ const propertySchema = new mongoose.Schema(
       },
     },
     shareExactLocation: { type: Boolean, default: false },
-    privacy: {
-      kitchen: { type: String, enum: ["private", "shared", "not_available"], required: true },
-      washroom: { type: String, enum: ["private", "shared", "not_available"], required: true },
-      entrance: { type: String, enum: ["private", "shared", "not_specified"], required: true },
-      additionalDetails: { type: String, trim: true, maxlength: 1000, default: "" },
-    },
     amenities: { type: amenityShape, default: emptyAmenities },
     photos: { type: [photoSchema], validate: [(value) => value.length >= 1 && value.length <= 8, "Add between 1 and 8 photos"] },
     owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
@@ -62,6 +66,14 @@ const propertySchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+propertySchema.pre("validate", function clearNonSharedArrangements() {
+  if (this.propertyType !== "shared_house_portion") {
+    this.kitchen = undefined;
+    this.washroom = undefined;
+    this.entrance = undefined;
+  }
+});
 
 propertySchema.index({ location: "2dsphere" });
 propertySchema.index({ city: 1, locality: 1 });

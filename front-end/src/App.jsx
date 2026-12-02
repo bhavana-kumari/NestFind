@@ -49,7 +49,7 @@ export default function App() {
         <Route
           path="/tenant"
           element={
-            <ProtectedRoute role="tenant">
+            <ProtectedRoute>
               <TenantDashboard />
             </ProtectedRoute>
           }
@@ -57,7 +57,7 @@ export default function App() {
         <Route
           path="/owner"
           element={
-            <ProtectedRoute role="owner">
+            <ProtectedRoute>
               <OwnerDashboard />
             </ProtectedRoute>
           }
@@ -65,7 +65,7 @@ export default function App() {
         <Route
           path="/owner/listings/new"
           element={
-            <ProtectedRoute role="owner">
+            <ProtectedRoute>
               <AddProperty />
             </ProtectedRoute>
           }
@@ -73,7 +73,7 @@ export default function App() {
         <Route
           path="/owner/listings/:id/edit"
           element={
-            <ProtectedRoute role="owner">
+            <ProtectedRoute>
               <EditProperty />
             </ProtectedRoute>
           }

@@ -15,7 +15,7 @@ export default function PropertyCard({ property, onFavoriteChange }) {
     setSaved(Boolean(property.isFavorite));
   }, [property._id, property.isFavorite]);
 
-  const privacy = privacyHighlights(property.privacy);
+  const privacy = property.propertyType === "shared_house_portion" ? privacyHighlights(property) : [];
   const amenities = amenityHighlights(property.amenities).map((item) => {
     const known = AMENITIES.find((amenity) => amenity.key === item.key);
     return known?.nearby ? `${item.label} (owner-stated)` : item.label;
