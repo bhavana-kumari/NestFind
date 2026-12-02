@@ -2,6 +2,7 @@ export const PROPERTY_TYPES = [
   { value: "independent_house", label: "Independent House" },
   { value: "apartment", label: "Apartment / Flat" },
   { value: "complete_floor", label: "Complete Floor" },
+  { value: "shared_house_portion", label: "Shared House / Portion" },
 ];
 
 export const FURNISHING = [
@@ -41,7 +42,7 @@ export const PRIVACY_FIELDS = [
     options: [
       { value: "private", label: "Private" },
       { value: "shared", label: "Shared" },
-      { value: "not_specified", label: "Not specified" },
+      { value: "separate", label: "Separate" },
     ],
   },
 ];
@@ -63,7 +64,7 @@ export const AMENITIES = [
   { key: "publicTransport", label: "Public transport nearby", nearby: true },
 ];
 
-export const STEPS = ["Basics", "Location", "Privacy", "Amenities", "Photos", "Review"];
+export const STEPS = ["Basics", "Location", "Accommodation", "Amenities", "Photos", "Review"];
 
 export function labelFor(list, value) {
   return list.find((item) => item.value === value)?.label || value || "Any";
@@ -73,14 +74,18 @@ export function emptyAmenities() {
   return Object.fromEntries(AMENITIES.map((item) => [item.key, false]));
 }
 
-export function privacyHighlights(privacy = {}) {
+export function privacyHighlights(property = {}) {
+  const privacy = property.privacy || property;
   const items = [];
   if (privacy.kitchen === "private") items.push("Private kitchen");
   else if (privacy.kitchen === "shared") items.push("Shared kitchen");
+  else if (privacy.kitchen === "not_available") items.push("No kitchen");
   if (privacy.washroom === "private") items.push("Private washroom");
   else if (privacy.washroom === "shared") items.push("Shared washroom");
+  else if (privacy.washroom === "not_available") items.push("No washroom");
   if (privacy.entrance === "private") items.push("Private entrance");
   else if (privacy.entrance === "shared") items.push("Shared entrance");
+  else if (privacy.entrance === "separate") items.push("Separate entrance");
   return items.slice(0, 3);
 }
 

@@ -32,12 +32,9 @@ function blankForm() {
     latitude: "",
     longitude: "",
     shareExactLocation: false,
-    privacy: {
-      kitchen: "private",
-      washroom: "private",
-      entrance: "not_specified",
-      additionalDetails: "",
-    },
+    kitchen: undefined,
+    washroom: undefined,
+    entrance: undefined,
     amenities: emptyAmenities(),
     photos: [],
   };
@@ -45,9 +42,15 @@ function blankForm() {
 
 export function propertyToForm(property) {
   const [lng, lat] = property.location?.coordinates || [];
+  const isSharedPortion = property.propertyType === "shared_house_portion";
+  const legacyDetails = property.privacy?.additionalDetails?.trim();
+  const description =
+    legacyDetails && !property.description?.includes(legacyDetails)
+      ? `${property.description || ""}\n\n${legacyDetails}`.trim()
+      : property.description || "";
   return {
     title: property.title || "",
-    description: property.description || "",
+    description,
     propertyType: property.propertyType,
     furnishing: property.furnishing,
     rent: property.rent ?? "",
@@ -56,12 +59,9 @@ export function propertyToForm(property) {
     latitude: lat ?? "",
     longitude: lng ?? "",
     shareExactLocation: Boolean(property.shareExactLocation),
-    privacy: {
-      kitchen: property.privacy?.kitchen || "private",
-      washroom: property.privacy?.washroom || "private",
-      entrance: property.privacy?.entrance || "not_specified",
-      additionalDetails: property.privacy?.additionalDetails || "",
-    },
+    kitchen: isSharedPortion ? property.kitchen || property.privacy?.kitchen : undefined,
+    washroom: isSharedPortion ? property.washroom || property.privacy?.washroom : undefined,
+    entrance: isSharedPortion ? property.entrance || property.privacy?.entrance : undefined,
     amenities: { ...emptyAmenities(), ...property.amenities },
     photos: (property.photos || []).map((photo) => ({
       url: photo.url,
@@ -121,12 +121,9 @@ function toPayload(form) {
       coordinates: [Number(form.longitude), Number(form.latitude)],
     },
     shareExactLocation: Boolean(form.shareExactLocation),
-    privacy: {
-      kitchen: form.privacy.kitchen,
-      washroom: form.privacy.washroom,
-      entrance: form.privacy.entrance,
-      additionalDetails: form.privacy.additionalDetails.trim(),
-    },
+    ...(form.propertyType === "shared_house_portion"
+      ? { kitchen: form.kitchen, washroom: form.washroom, entrance: form.entrance }
+      : {}),
     amenities: form.amenities,
     photos: form.photos.map((photo) => ({
       url: photo.url,
@@ -163,11 +160,22 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
     setForm((current) => ({ ...current, ...partial }));
   }
 
+  function changePropertyType(propertyType) {
+    setForm((current) => ({
+      ...current,
+      propertyType,
+      ...(propertyType === "shared_house_portion"
+        ? {}
+        : { kitchen: undefined, washroom: undefined, entrance: undefined }),
+    }));
+    if (propertyType !== "shared_house_portion" && step === 2) setStep(3);
+  }
+
   function goNext() {
     const nextErrors = validateStep(step, form);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
-    const next = Math.min(step + 1, STEPS.length - 1);
+    const next = Math.min(step === 1 && form.propertyType !== "shared_house_portion" ? 3 : step + 1, STEPS.length - 1);
     setMaxReached((current) => Math.max(current, next));
     setStep(next);
   }
@@ -229,20 +237,22 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
       {serverError && <Alert>{serverError}</Alert>}
       <ol className="flex gap-2 overflow-x-auto pb-1">
         {STEPS.map((label, index) => (
-          <li key={label}>
-            <button
-              type="button"
-              disabled={index > maxReached}
-              onClick={() => setStep(index)}
-              className={cn(
-                "whitespace-nowrap rounded-full border px-3 py-1.5 text-sm",
-                index === step ? "border-forest-700 bg-forest-700 text-white" : "border-line bg-white text-muted",
-                index > maxReached && "opacity-50"
-              )}
-            >
-              {index + 1}. {label}
-            </button>
-          </li>
+          (index !== 2 || form.propertyType === "shared_house_portion") && (
+            <li key={label}>
+              <button
+                type="button"
+                disabled={index > maxReached}
+                onClick={() => setStep(index)}
+                className={cn(
+                  "whitespace-nowrap rounded-full border px-3 py-1.5 text-sm",
+                  index === step ? "border-forest-700 bg-forest-700 text-white" : "border-line bg-white text-muted",
+                  index > maxReached && "opacity-50"
+                )}
+              >
+                {index + 1 - (form.propertyType !== "shared_house_portion" && index > 2 ? 1 : 0)}. {label}
+              </button>
+            </li>
+          )
         ))}
       </ol>
 
@@ -261,7 +271,7 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
             <p className="mb-2 text-sm font-medium">Property type</p>
             <div className="flex flex-wrap gap-2">
               {PROPERTY_TYPES.map((item) => (
-                <Choice key={item.value} active={form.propertyType === item.value} onClick={() => patch({ propertyType: item.value })}>
+                <Choice key={item.value} active={form.propertyType === item.value} onClick={() => changePropertyType(item.value)}>
                   {item.label}
                 </Choice>
               ))}
@@ -296,6 +306,11 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
             maxLength={4000}
             onChange={(event) => patch({ description: event.target.value })}
           />
+          {form.propertyType === "shared_house_portion" && (
+            <p className="text-sm leading-6 text-muted">
+              Describe special arrangements here, such as a private washroom outside the room or a kitchen shared with the owner.
+            </p>
+          )}
         </section>
       )}
 
@@ -303,7 +318,7 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
         <section className="space-y-4 rounded-3xl border border-line bg-card p-5">
           <h2 className="font-serif text-2xl">Location</h2>
           <p className="text-sm leading-6 text-muted">
-            The pin is the property, not necessarily where you are now. Visitors see the locality unless you choose to share the exact point.
+            The pin is the property, not necessarily where you are now. Searchers see only an approximate location.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField id="city" label="City" value={form.city} error={errors.city} onChange={(event) => patch({ city: event.target.value })} />
@@ -345,10 +360,10 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
         </section>
       )}
 
-      {step === 2 && (
+      {step === 2 && form.propertyType === "shared_house_portion" && (
         <section className="space-y-4 rounded-3xl border border-line bg-card p-5">
-          <h2 className="font-serif text-2xl">Privacy and shared facilities</h2>
-          <p className="text-sm text-muted">Say what the tenant gets. Extra detail is optional.</p>
+          <h2 className="font-serif text-2xl">Accommodation details</h2>
+          <p className="text-sm text-muted">These details are optional. Explain anything nuanced in the property description.</p>
           {PRIVACY_FIELDS.map((field) => (
             <div key={field.key}>
               <p className="mb-2 text-sm font-medium">{field.label}</p>
@@ -356,8 +371,8 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
                 {field.options.map((option) => (
                   <Choice
                     key={option.value}
-                    active={form.privacy[field.key] === option.value}
-                    onClick={() => patch({ privacy: { ...form.privacy, [field.key]: option.value } })}
+                    active={form[field.key] === option.value}
+                    onClick={() => patch({ [field.key]: option.value })}
                   >
                     {option.label}
                   </Choice>
@@ -365,14 +380,6 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
               </div>
             </div>
           ))}
-          <TextArea
-            id="privacy-notes"
-            label="Other arrangements"
-            hint="For example: separate entrance, kitchen shared with the owner, or an attached washroom."
-            value={form.privacy.additionalDetails}
-            maxLength={1000}
-            onChange={(event) => patch({ privacy: { ...form.privacy, additionalDetails: event.target.value } })}
-          />
         </section>
       )}
 
@@ -456,26 +463,29 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
             </div>
             <div>
               <dt className="text-muted">Public map</dt>
-              <dd>{form.shareExactLocation ? "Exact pin" : "Approximate area"}</dd>
+              <dd>Approximate area</dd>
             </div>
-            <div>
-              <dt className="text-muted">Kitchen</dt>
-              <dd>{privacyLabel("kitchen", form.privacy.kitchen)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Washroom</dt>
-              <dd>{privacyLabel("washroom", form.privacy.washroom)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Entrance</dt>
-              <dd>{privacyLabel("entrance", form.privacy.entrance)}</dd>
-            </div>
+            {form.propertyType === "shared_house_portion" && (
+              <>
+                <div>
+                  <dt className="text-muted">Kitchen</dt>
+                  <dd>{privacyLabel("kitchen", form.kitchen)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Washroom</dt>
+                  <dd>{privacyLabel("washroom", form.washroom)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Entrance</dt>
+                  <dd>{privacyLabel("entrance", form.entrance)}</dd>
+                </div>
+              </>
+            )}
             <div>
               <dt className="text-muted">Photos</dt>
               <dd>{form.photos.length}</dd>
             </div>
           </dl>
-          {form.privacy.additionalDetails && <p className="text-sm leading-6 text-muted">{form.privacy.additionalDetails}</p>}
           <p className="text-sm text-muted">
             {selectedAmenities.length
               ? selectedAmenities.map((item) => item.label).join(", ")
@@ -485,7 +495,12 @@ export default function PropertyForm({ initial, onSubmit, submitting = false, se
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <Button type="button" variant="secondary" disabled={step === 0 || submitting} onClick={() => setStep((current) => current - 1)}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={step === 0 || submitting}
+          onClick={() => setStep((current) => (current === 3 && form.propertyType !== "shared_house_portion" ? 1 : current - 1))}
+        >
           Back
         </Button>
         {step < STEPS.length - 1 ? (

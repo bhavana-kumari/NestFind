@@ -12,12 +12,6 @@ const validProperty = {
   locality: "Indiranagar",
   location: { type: "Point", coordinates: [77.64, 12.97] },
   shareExactLocation: false,
-  privacy: {
-    kitchen: "private",
-    washroom: "private",
-    entrance: "private",
-    additionalDetails: "The floor has its own entrance.",
-  },
   amenities: { wifi: true },
   photos: [{ url: "/uploads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg", publicId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg", provider: "local" }],
 };
@@ -50,6 +44,58 @@ test("property payload requires a photo and a map point", () => {
   assert.equal(valid.data.body.amenities.wifi, true);
 });
 
+test("all four property types validate and shared arrangements stay conditional", () => {
+  for (const propertyType of ["independent_house", "apartment", "complete_floor", "shared_house_portion"]) {
+    const result = propertyBodySchema.safeParse({ body: { ...validProperty, propertyType } });
+    assert.equal(result.success, true, `${propertyType} should be valid`);
+  }
+
+  const shared = propertyBodySchema.safeParse({
+    body: {
+      ...validProperty,
+      propertyType: "shared_house_portion",
+      kitchen: "shared",
+      washroom: "not_available",
+      entrance: "separate",
+    },
+  });
+  assert.equal(shared.success, true);
+  assert.equal(shared.data.body.entrance, "separate");
+
+  const legacy = propertyBodySchema.safeParse({
+    body: {
+      ...validProperty,
+      propertyType: "shared_house_portion",
+      privacy: {
+        kitchen: "private",
+        washroom: "shared",
+        entrance: "separate",
+        additionalDetails: "The washroom is outside the room.",
+      },
+    },
+  });
+  assert.equal(legacy.success, true);
+  assert.equal(legacy.data.body.kitchen, "private");
+  assert.match(legacy.data.body.description, /washroom is outside the room/);
+  assert.equal(legacy.data.body.privacy, undefined);
+});
+
+test("non-shared property payloads clear accommodation fields", () => {
+  const result = propertyBodySchema.safeParse({
+    body: {
+      ...validProperty,
+      propertyType: "apartment",
+      kitchen: "private",
+      washroom: "shared",
+      entrance: "separate",
+    },
+  });
+  assert.equal(result.success, true);
+  assert.equal(result.data.body.kitchen, undefined);
+  assert.equal(result.data.body.washroom, undefined);
+  assert.equal(result.data.body.entrance, undefined);
+});
+
 test("search requires both coordinates together", () => {
   const result = searchQuerySchema.safeParse({ query: { lat: "12.97", propertyType: "apartment" } });
   assert.equal(result.success, false);
@@ -63,16 +109,14 @@ test("search requires both coordinates together", () => {
 
 import { passwordSchema, searchQuerySchema as _search } from "./schemas.js";
 
-test("search accepts rent range and amenity filters", () => {
-  const ok = _search.safeParse({ query: { minRent: "5000", maxRent: "20000", amenities: "wifi,parking" } });
-  assert.equal(ok.success, true);
-  assert.deepEqual(ok.data.query.amenities, ["wifi", "parking"]);
-  assert.equal(ok.data.query.minRent, 5000);
-});
-
-test("search rejects inverted rent range and unknown amenities", () => {
-  assert.equal(_search.safeParse({ query: { minRent: "30000", maxRent: "1000" } }).success, false);
-  assert.equal(_search.safeParse({ query: { amenities: "jacuzzi" } }).success, false);
+test("search only accepts location, type, furnishing, radius, sort, and pagination filters", () => {
+  const parsed = _search.safeParse({
+    query: { location: "Bengaluru", propertyType: "apartment", furnishing: "furnished", minRent: "5000", amenities: "wifi" },
+  });
+  assert.equal(parsed.success, true);
+  assert.equal(parsed.data.query.location, "Bengaluru");
+  assert.equal(parsed.data.query.minRent, undefined);
+  assert.equal(parsed.data.query.amenities, undefined);
 });
 
 test("password change must differ and be strong", () => {

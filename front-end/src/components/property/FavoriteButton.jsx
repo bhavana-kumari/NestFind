@@ -17,8 +17,6 @@ export default function FavoriteButton({ propertyId, saved = false, onChange, cl
     setActive(saved);
   }, [saved, propertyId]);
 
-  if (user?.role === "owner") return null;
-
   async function toggle(event) {
     event.preventDefault();
     event.stopPropagation();

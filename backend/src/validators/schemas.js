@@ -81,41 +81,68 @@ const amenitySchema = z
   .object(Object.fromEntries(AMENITY_KEYS.map((key) => [key, z.boolean().optional()])))
   .partial();
 
-export const propertyBodySchema = z.object({
-  body: z.object({
-    title: z.string().trim().min(5, "Title must be at least 5 characters").max(120),
-    description: z.string().trim().min(20, "Description must be at least 20 characters").max(4000),
-    propertyType: z.enum(PROPERTY_TYPES, { errorMap: () => ({ message: "Choose a property type" }) }),
-    furnishing: z.enum(FURNISHING, { errorMap: () => ({ message: "Choose furnished or unfurnished" }) }),
-    rent: z.coerce.number().positive("Monthly rent must be greater than 0").max(10000000),
-    city: z.string().trim().min(2, "City is required").max(80),
-    locality: z.string().trim().min(2, "Locality is required").max(80),
-    location: z.object({
-      type: z.literal("Point").default("Point"),
-      coordinates: z.tuple([
-        z.coerce.number().min(-180).max(180),
-        z.coerce.number().min(-90).max(90),
-      ]),
-    }),
-    shareExactLocation: z.boolean().optional().default(false),
-    privacy: z.object({
-      kitchen: z.enum(KITCHEN_OPTIONS, { errorMap: () => ({ message: "Select a kitchen arrangement" }) }),
-      washroom: z.enum(WASHROOM_OPTIONS, { errorMap: () => ({ message: "Select a washroom arrangement" }) }),
-      entrance: z.enum(ENTRANCE_OPTIONS, { errorMap: () => ({ message: "Select an entrance arrangement" }) }),
-      additionalDetails: z.string().trim().max(1000).optional().default(""),
-    }),
-    amenities: amenitySchema.optional().default({}),
-    photos: z
-      .array(
-        z.object({
-          url: z.string().min(1),
-          publicId: z.string().min(1).max(160),
-          provider: z.enum(["local", "cloudinary", "external"]),
-        })
-      )
-      .min(1, "Add at least one photo")
-      .max(8, "You can add up to 8 photos"),
+const propertyInputSchema = z.preprocess((input) => {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const body = { ...input };
+  const legacyPrivacy = body.privacy;
+
+  if (legacyPrivacy && typeof legacyPrivacy === "object") {
+    if (body.propertyType === "shared_house_portion") {
+      for (const field of ["kitchen", "washroom", "entrance"]) {
+        if (body[field] == null && legacyPrivacy[field] != null) body[field] = legacyPrivacy[field];
+      }
+    }
+    if (
+      typeof legacyPrivacy.additionalDetails === "string" &&
+      legacyPrivacy.additionalDetails.trim() &&
+      typeof body.description === "string" &&
+      !body.description.includes(legacyPrivacy.additionalDetails.trim())
+    ) {
+      body.description = `${body.description.trim()}\n\n${legacyPrivacy.additionalDetails.trim()}`;
+    }
+  }
+
+  if (body.propertyType !== "shared_house_portion") {
+    delete body.kitchen;
+    delete body.washroom;
+    delete body.entrance;
+  }
+  delete body.privacy;
+  return body;
+}, z.object({
+  title: z.string().trim().min(5, "Title must be at least 5 characters").max(120),
+  description: z.string().trim().min(20, "Description must be at least 20 characters").max(4000),
+  propertyType: z.enum(PROPERTY_TYPES, { errorMap: () => ({ message: "Choose a property type" }) }),
+  furnishing: z.enum(FURNISHING, { errorMap: () => ({ message: "Choose furnished or unfurnished" }) }),
+  rent: z.coerce.number().positive("Monthly rent must be greater than 0").max(10000000),
+  city: z.string().trim().min(2, "City is required").max(80),
+  locality: z.string().trim().min(2, "Locality is required").max(80),
+  location: z.object({
+    type: z.literal("Point").default("Point"),
+    coordinates: z.tuple([
+      z.coerce.number().min(-180).max(180),
+      z.coerce.number().min(-90).max(90),
+    ]),
   }),
+  shareExactLocation: z.boolean().optional().default(false),
+  kitchen: z.enum(KITCHEN_OPTIONS).nullable().optional(),
+  washroom: z.enum(WASHROOM_OPTIONS).nullable().optional(),
+  entrance: z.enum(ENTRANCE_OPTIONS).nullable().optional(),
+  amenities: amenitySchema.optional().default({}),
+  photos: z
+    .array(
+      z.object({
+        url: z.string().min(1),
+        publicId: z.string().min(1).max(160),
+        provider: z.enum(["local", "cloudinary", "external"]),
+      })
+    )
+    .min(1, "Add at least one photo")
+    .max(8, "You can add up to 8 photos"),
+}));
+
+export const propertyBodySchema = z.object({
+  body: propertyInputSchema,
 });
 
 export const propertyStatusSchema = z.object({
@@ -141,23 +168,9 @@ export const searchQuerySchema = z
       page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).optional()),
       limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(24).optional()),
       sort: z.preprocess(emptyToUndefined, z.enum(["newest", "rent_asc", "rent_desc", "distance"]).optional()),
-      minRent: z.preprocess(emptyToUndefined, z.coerce.number().min(0).optional()),
-      maxRent: z.preprocess(emptyToUndefined, z.coerce.number().min(0).optional()),
-      amenities: z.preprocess(
-        emptyToUndefined,
-        z
-          .string()
-          .transform((value) => value.split(",").map((item) => item.trim()).filter(Boolean))
-          .pipe(z.array(z.enum(AMENITY_KEYS, { errorMap: () => ({ message: "Unknown amenity filter" }) })).max(AMENITY_KEYS.length))
-          .optional()
-      ),
     }),
   })
   .superRefine((value, ctx) => {
-    const { minRent, maxRent } = value.query;
-    if (minRent !== undefined && maxRent !== undefined && minRent > maxRent) {
-      ctx.addIssue({ code: "custom", path: ["query", "minRent"], message: "Minimum rent cannot exceed maximum rent" });
-    }
     const hasLat = value.query.lat !== undefined;
     const hasLng = value.query.lng !== undefined;
     if (hasLat !== hasLng) {

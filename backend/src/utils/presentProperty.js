@@ -17,10 +17,9 @@ export function presentProperty(property, viewer, extras = {}) {
   const ownerId = source.owner?._id || source.owner;
   const isOwner = Boolean(viewer && ownerId && String(ownerId) === String(viewer._id));
   const coords = source.location?.coordinates;
-  const shareExact = Boolean(source.shareExactLocation);
   let locationApproximate = false;
 
-  if (!isOwner && !shareExact && Array.isArray(coords) && coords.length === 2) {
+  if (!isOwner && Array.isArray(coords) && coords.length === 2) {
     locationApproximate = true;
     source.location = {
       type: "Point",

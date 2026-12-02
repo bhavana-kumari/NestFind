@@ -87,6 +87,11 @@ export default function PropertyDetails() {
   const ownerId = property.owner?._id || property.owner;
   const isOwner = Boolean(user && ownerId && String(ownerId) === String(user._id));
   const amenities = AMENITIES.filter((item) => property.amenities?.[item.key]);
+  const accommodation = [
+    { key: "kitchen", label: "Kitchen", value: property.kitchen || property.privacy?.kitchen },
+    { key: "washroom", label: "Washroom", value: property.washroom || property.privacy?.washroom },
+    { key: "entrance", label: "Entrance", value: property.entrance || property.privacy?.entrance },
+  ].filter((item) => item.value);
   const redirect = encodeURIComponent(`/properties/${property._id}`);
 
   return (
@@ -138,26 +143,19 @@ export default function PropertyDetails() {
             <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted">{property.description}</p>
           </section>
 
-          <section className="mt-8">
-            <h2 className="font-serif text-2xl">Privacy</h2>
-            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-              <div className="rounded-2xl border border-line bg-card p-4">
-                <dt className="text-muted">Kitchen</dt>
-                <dd className="mt-1 font-medium">{privacyLabel("kitchen", property.privacy?.kitchen)}</dd>
-              </div>
-              <div className="rounded-2xl border border-line bg-card p-4">
-                <dt className="text-muted">Washroom</dt>
-                <dd className="mt-1 font-medium">{privacyLabel("washroom", property.privacy?.washroom)}</dd>
-              </div>
-              <div className="rounded-2xl border border-line bg-card p-4">
-                <dt className="text-muted">Entrance</dt>
-                <dd className="mt-1 font-medium">{privacyLabel("entrance", property.privacy?.entrance)}</dd>
-              </div>
-            </dl>
-            {property.privacy?.additionalDetails && (
-              <p className="mt-3 text-sm leading-6 text-muted">{property.privacy.additionalDetails}</p>
-            )}
-          </section>
+          {property.propertyType === "shared_house_portion" && accommodation.length > 0 && (
+            <section className="mt-8">
+              <h2 className="font-serif text-2xl">Accommodation details</h2>
+              <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+                {accommodation.map((item) => (
+                  <div key={item.key} className="rounded-2xl border border-line bg-card p-4">
+                    <dt className="text-muted">{item.label}</dt>
+                    <dd className="mt-1 font-medium">{privacyLabel(item.key, item.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
 
           <section className="mt-8">
             <h2 className="font-serif text-2xl">Amenities</h2>
@@ -186,11 +184,9 @@ export default function PropertyDetails() {
             <h2 className="font-serif text-2xl">Location</h2>
             <p className="mt-2 text-sm text-muted">{placeLabel(property)}</p>
             <p className="mt-2 text-sm leading-6 text-muted">
-              {property.locationApproximate
-                ? "The map shows an approximate area. The exact address is not published."
-                : isOwner
-                  ? "You are viewing the precise pin saved on your listing."
-                  : "The owner has chosen to share this location."}
+              {isOwner
+                ? "You are viewing the precise pin saved on your listing. Searchers see only an approximate area."
+                : "The map shows an approximate area. The exact residential location is not published."}
             </p>
             <div className="mt-4">
               <ResultsMap properties={[property]} className="h-64 w-full" />
@@ -229,12 +225,7 @@ export default function PropertyDetails() {
                   </Link>
                 </div>
               )}
-              {property.availabilityStatus === "available" && user?.role === "owner" && (
-                <p className="mt-2 text-sm leading-6 text-muted">
-                  Enquiries are sent from a tenant account. This owner account can manage its own listings instead.
-                </p>
-              )}
-              {property.availabilityStatus === "available" && user?.role === "tenant" && (
+              {property.availabilityStatus === "available" && user && (
                 <form onSubmit={sendEnquiry} className="mt-3 space-y-3">
                   {enquiryError && <Alert>{enquiryError}</Alert>}
                   {enquirySuccess && <Alert tone="success">{enquirySuccess}</Alert>}

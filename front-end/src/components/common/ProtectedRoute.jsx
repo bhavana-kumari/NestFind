@@ -19,8 +19,7 @@ export default function ProtectedRoute({ role, children }) {
         <p className="text-sm font-medium uppercase tracking-[0.16em] text-forest-700">Account type</p>
         <h1 className="mt-3 font-serif text-4xl">This page is for {role === "owner" ? "owners" : "tenants"}.</h1>
         <p className="mt-4 text-sm leading-6 text-muted">
-          You are signed in as {user.name}, with a {user.role} account. Listing and enquiry tools stay with the role
-          chosen at registration. A second account with a different email can use the other role.
+          You are signed in as {user.name}. NestFind accounts can both list properties and enquire about homes.
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Link to={user.role === "owner" ? "/owner" : "/tenant"}>

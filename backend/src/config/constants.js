@@ -1,4 +1,4 @@
-export const PROPERTY_TYPES = ["independent_house", "apartment", "complete_floor"];
+export const PROPERTY_TYPES = ["independent_house", "apartment", "complete_floor", "shared_house_portion"];
 export const FURNISHING = ["furnished", "unfurnished"];
 export const AVAILABILITY = ["available", "unavailable"];
 export const ROLES = ["tenant", "owner"];
@@ -6,7 +6,7 @@ export const ENQUIRY_STATUSES = ["pending", "responded", "closed"];
 
 export const KITCHEN_OPTIONS = ["private", "shared", "not_available"];
 export const WASHROOM_OPTIONS = ["private", "shared", "not_available"];
-export const ENTRANCE_OPTIONS = ["private", "shared", "not_specified"];
+export const ENTRANCE_OPTIONS = ["private", "shared", "separate"];
 
 export const AMENITY_KEYS = [
   "wifi",

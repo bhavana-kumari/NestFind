@@ -36,8 +36,8 @@ test("owners receive the exact pin for their own listing", () => {
   assert.equal(presented.locationApproximate, false);
 });
 
-test("an owner can choose to share the exact pin publicly", () => {
+test("public property responses remain approximate even when exact sharing is enabled", () => {
   const presented = presentProperty({ ...property, shareExactLocation: true }, null);
-  assert.deepEqual(presented.location.coordinates, [77.6408123, 12.9784123]);
-  assert.equal(presented.locationApproximate, false);
+  assert.deepEqual(presented.location.coordinates, [77.641, 12.978]);
+  assert.equal(presented.locationApproximate, true);
 });

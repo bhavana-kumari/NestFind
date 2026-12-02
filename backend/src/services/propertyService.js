@@ -31,7 +31,7 @@ function escapeRegex(value) {
 }
 
 async function attachFavorites(properties, viewer) {
-  if (!viewer || viewer.role !== "tenant" || properties.length === 0) {
+  if (!viewer || properties.length === 0) {
     return properties.map((property) => ({ ...property, isFavorite: false }));
   }
   const ids = properties.map((property) => property._id);
@@ -44,6 +44,7 @@ async function attachFavorites(properties, viewer) {
 }
 
 function applyableBody(body) {
+  const isSharedPortion = body.propertyType === "shared_house_portion";
   return {
     title: body.title,
     description: body.description,
@@ -57,12 +58,9 @@ function applyableBody(body) {
       coordinates: body.location.coordinates,
     },
     shareExactLocation: Boolean(body.shareExactLocation),
-    privacy: {
-      kitchen: body.privacy.kitchen,
-      washroom: body.privacy.washroom,
-      entrance: body.privacy.entrance,
-      additionalDetails: body.privacy.additionalDetails || "",
-    },
+    kitchen: isSharedPortion ? body.kitchen ?? undefined : undefined,
+    washroom: isSharedPortion ? body.washroom ?? undefined : undefined,
+    entrance: isSharedPortion ? body.entrance ?? undefined : undefined,
     amenities: normalizeAmenities(body.amenities),
     photos: body.photos,
     sample: false,
@@ -86,13 +84,6 @@ export async function searchProperties(query, viewer) {
 
   if (query.propertyType) match.propertyType = query.propertyType;
   if (query.furnishing) match.furnishing = query.furnishing;
-  if (query.minRent !== undefined || query.maxRent !== undefined) {
-    match.rent = {};
-    if (query.minRent !== undefined) match.rent.$gte = query.minRent;
-    if (query.maxRent !== undefined) match.rent.$lte = query.maxRent;
-  }
-  for (const key of query.amenities || []) match[`amenities.${key}`] = true;
-
   if (hasGeo) {
     const radiusKm = query.radius || 10;
     const geoNear = {
@@ -204,6 +195,13 @@ export async function updateProperty(id, ownerId, body) {
   Object.assign(property, applyableBody(body));
   property.sample = false;
   await property.save();
+  const legacyFields = { privacy: "" };
+  if (body.propertyType !== "shared_house_portion") {
+    legacyFields.kitchen = "";
+    legacyFields.washroom = "";
+    legacyFields.entrance = "";
+  }
+  await Property.collection.updateOne({ _id: property._id }, { $unset: legacyFields });
 
   const nextIds = new Set(body.photos.map((photo) => photo.publicId));
   await Promise.all(previous.filter((photo) => !nextIds.has(photo.publicId)).map((photo) => deleteImage(photo)));
